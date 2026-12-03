@@ -25,6 +25,7 @@ import kotlinx.coroutines.SupervisorJob
 import voice.core.data.AUDIOBOOKSHELF_SCHEME
 import voice.core.logging.api.Logger
 import voice.core.playback.Media3AudioOffloadFeatureFlag
+import voice.core.playback.WakeLockUsage
 import voice.core.playback.history.AutomaticPauseRecorder
 import voice.core.playback.history.CommandSourceResolver
 import voice.core.playback.misc.VolumeGain
@@ -71,6 +72,7 @@ object PlaybackModule {
     automaticPauseRecorder: AutomaticPauseRecorder,
     listeningSessionRecorder: ListeningSessionRecorder,
     media3AudioOffloadFeatureFlag: Media3AudioOffloadFeatureFlag,
+    wakeLockUsage: WakeLockUsage,
   ): ExoPlayer {
     val audioAttributes =
       AudioAttributes.Builder()
@@ -81,7 +83,7 @@ object PlaybackModule {
     return ExoPlayer.Builder(context, onlyAudioRenderersFactory, mediaSourceFactory)
       .setAudioAttributes(audioAttributes, true)
       .setHandleAudioBecomingNoisy(true)
-      .setWakeMode(C.WAKE_MODE_LOCAL)
+      .setWakeMode(C.WAKE_MODE_NONE)
       .setMaxSeekToPreviousPositionMs(2_000)
       .setLoadControl(streamBuffer())
       .build()
@@ -118,7 +120,10 @@ object PlaybackModule {
               reason: Int,
             ) {
               val streams = mediaItem?.localConfiguration?.uri?.scheme == AUDIOBOOKSHELF_SCHEME
-              player.setWakeMode(if (streams) C.WAKE_MODE_NETWORK else C.WAKE_MODE_LOCAL)
+              // a local file doesn't need the CPU awake while playing: the audio session's
+              // tracking keeps its decoder fed, and the foreground service keeps the process alive
+              player.setWakeMode(if (streams) C.WAKE_MODE_NETWORK else C.WAKE_MODE_NONE)
+              wakeLockUsage.used = streams
             }
 
             override fun onPlayerError(error: PlaybackException) {
