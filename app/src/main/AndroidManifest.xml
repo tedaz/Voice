@@ -8,9 +8,26 @@
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+  <!--
+    Only used by the built-in folder browser, for devices or profiles without a document picker
+    (like the Samsung Secure Folder). Everywhere else folders are picked with the system picker.
+  -->
+  <uses-permission
+    android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+    tools:ignore="ScopedStorage" />
+  <uses-permission
+    android:name="android.permission.READ_EXTERNAL_STORAGE"
+    android:maxSdkVersion="29" />
   <uses-permission
     android:name="com.google.android.gms.permission.AD_ID"
     tools:node="remove" />
+
+  <!-- to know if the device has a document picker for folders -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.OPEN_DOCUMENT_TREE" />
+    </intent>
+  </queries>
 
   <!-- Media3 keeps the whole MP4 sample table in memory, so long books need a large heap: https://github.com/androidx/media/issues/3555 -->
   <application

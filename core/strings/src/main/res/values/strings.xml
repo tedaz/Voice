@@ -293,6 +293,22 @@
     <string name="folder.add.title.default">Add your Audiobook(s)</string>
     <!-- Title for the folder picker when adding the first audiobook during onboarding. -->
     <string name="folder.add.title.onboarding">Add Your First Audiobook</string>
+    <!-- Title of the built-in storage browser, shown when the device has no system folder picker (like the Samsung Secure Folder). -->
+    <string name="folder.browser.title_folder">Choose a folder</string>
+    <!-- Title of the built-in storage browser when picking a single file. -->
+    <string name="folder.browser.title_file">Choose a file</string>
+    <!-- Button of the built-in storage browser that adds the folder that is currently open. -->
+    <string name="folder.browser.select_folder">Use this folder</string>
+    <!-- Button of the built-in storage browser that goes to the parent folder. -->
+    <string name="folder.browser.up">Up</string>
+    <!-- Button of the built-in storage browser that closes it without picking anything. -->
+    <string name="folder.browser.cancel">Cancel</string>
+    <!-- Text of the built-in storage browser when the open folder has nothing to show. -->
+    <string name="folder.browser.empty">Nothing here</string>
+    <!-- Explains why Voice asks for the all files access. Shown when the device has no system file picker, so Voice has to browse the storage itself. -->
+    <string name="folder.browser.permission_message">This device has no system file picker here, so Voice browses your storage itself. For that, allow Voice to access all files.</string>
+    <!-- Button that opens the system settings where the all files access is allowed. -->
+    <string name="folder.browser.permission_action">Allow access to all files</string>
     <!-- Short label in the folder settings for a folder whose subfolders are authors, each holding book folders. -->
     <string name="folder.mode.author.label">Folders are authors</string>
     <!-- Option for how books are found in a picked folder. %s is the folder name. Its subfolders are authors, their subfolders are books. -->

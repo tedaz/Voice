@@ -35,6 +35,25 @@ abstract class LocalVersionCode : ValueSource<Int, ValueSourceParameters.None> {
 
 val localVersionCode = providers.of(LocalVersionCode::class.java) {}
 
+// A build from a working copy shows the name of the newest release, whose tag reads
+// `26.10.8-5410008`, so that a self-built APK is told apart by its version.
+val releaseRef =
+  providers
+    .exec {
+      commandLine(
+        "git",
+        "for-each-ref",
+        "--count=1",
+        "--sort=-v:refname",
+        "--format=%(refname:short)",
+        "refs/tags/[0-9]*-[0-9]*",
+      )
+      isIgnoreExitValue = true
+    }
+    .standardOutput
+    .asText
+val releaseName = releaseRef.map { it.trim().substringBeforeLast('-').ifBlank { "1.0.0" } }
+
 android {
   namespace = "voice.app"
 
@@ -46,7 +65,7 @@ android {
 
   defaultConfig {
     applicationId = "de.ph1b.audiobook"
-    versionName = providers.gradleProperty("voice.versionName").orNull ?: "1.0.0"
+    versionName = providers.gradleProperty("voice.versionName").orNull ?: releaseName.get()
     // F-Droid replaces the next line with sed, keep it on one line.
     versionCode =
       providers.gradleProperty("voice.versionCode").orNull?.toInt() ?: localVersionCode.get()
@@ -93,7 +112,16 @@ android {
       isShrinkResources = true
     }
     getByName("debug") {
-      isMinifyEnabled = false
+      // Release-like size for the safetest artifact: R8 strips unused library code that would
+      // otherwise make the debug APK ~60MB of dex. Upstream's release already ships minified
+      // with the same rules. Opt out with -Pvoice.debugMinify=false for fast iteration and
+      // accurate line numbers in stack traces.
+      val minifyDebug = providers.gradleProperty("voice.debugMinify").orNull?.toBooleanStrict() ?: true
+      isMinifyEnabled = minifyDebug
+      isShrinkResources = minifyDebug
+      // installs next to the regular app, so a debug build never replaces an installed release
+      applicationIdSuffix = ".safetest"
+      versionNameSuffix = "-dev"
     }
     all {
       if (appSigningConfig != null) {
@@ -124,6 +152,16 @@ android {
 
   buildFeatures {
     buildConfig = true
+  }
+}
+
+// Give debug artifacts a name that carries the version, e.g. Voice-26.10.8-dev-free.apk.
+androidComponents {
+  onVariants(selector().withBuildType("debug")) { variant ->
+    variant.outputs.forEach { output ->
+      // output.versionName already includes the build type's versionNameSuffix
+      output.outputFileName.set(output.versionName.map { name -> "Voice-$name-${variant.flavorName}.apk" })
+    }
   }
 }
 

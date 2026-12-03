@@ -14,7 +14,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import voice.core.data.folders.FolderType
+import voice.core.documentfile.FileAccess
 import voice.core.logging.api.Logger
 
 // the picker starts where the folder or file was. Picking the same one again brings its books back
@@ -36,22 +38,39 @@ internal fun rememberAllowAccess(
   val treeLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree(), onResult)
   val fileLauncher = rememberLauncherForActivityResult(OpenDocumentAt(), onResult)
+  // a path has no uri to allow again, its access is the access to all files
+  val context = LocalContext.current
+  val allFilesLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+      val uri = uri
+      if (uri != null && FileAccess.hasAccess(context)) {
+        onResult(uri)
+      }
+    }
   return { item ->
     uri = item.id
     folderType = item.folderType
     try {
-      when (item.folderType) {
-        FolderType.SingleFile -> fileLauncher.launch(item.id)
-        FolderType.SingleFolder,
-        FolderType.Root,
-        FolderType.Author -> {
-          // the picker ignores a tree uri as the place to start
-          treeLauncher.launch(
-            DocumentsContract.buildDocumentUriUsingTree(
-              item.id,
-              DocumentsContract.getTreeDocumentId(item.id),
-            ),
-          )
+      if (FileAccess.isFileUri(item.id)) {
+        try {
+          allFilesLauncher.launch(FileAccess.requestIntent(context))
+        } catch (_: ActivityNotFoundException) {
+          allFilesLauncher.launch(FileAccess.fallbackRequestIntent(context))
+        }
+      } else {
+        when (item.folderType) {
+          FolderType.SingleFile -> fileLauncher.launch(item.id)
+          FolderType.SingleFolder,
+          FolderType.Root,
+          FolderType.Author -> {
+            // the picker ignores a tree uri as the place to start
+            treeLauncher.launch(
+              DocumentsContract.buildDocumentUriUsingTree(
+                item.id,
+                DocumentsContract.getTreeDocumentId(item.id),
+              ),
+            )
+          }
         }
       }
     } catch (e: ActivityNotFoundException) {

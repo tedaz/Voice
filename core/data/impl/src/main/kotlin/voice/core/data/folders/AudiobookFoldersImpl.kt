@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import voice.core.analytics.api.Analytics
 import voice.core.documentfile.CachedDocumentFile
 import voice.core.documentfile.CachedDocumentFileFactory
+import voice.core.documentfile.FileAccess
 import voice.core.logging.api.Logger
 
 @SingleIn(AppScope::class)
@@ -52,11 +53,21 @@ internal constructor(
         it.toMap()
       }
       .combine(grantsChanged) { stored, _ ->
-        StoredFolders(stored = stored, withAccess = persistedUriPermissions.persistedUris())
+        StoredFolders(stored = stored, withAccess = withAccess(stored))
       }
       // reading the access asks the system, which the library would otherwise do on the main thread
       // at start
       .flowOn(Dispatchers.IO)
+
+  // folders addressed by their path are accessible as long as the app may read all files
+  private fun withAccess(stored: Map<FolderType, Set<Uri>>): Set<Uri> {
+    val persisted = persistedUriPermissions.persistedUris()
+    if (!FileAccess.hasAccess(context)) {
+      return persisted
+    }
+    val files = stored.values.flatten().filter { FileAccess.isFileUri(it) }
+    return persisted + files
+  }
 
   public override fun all(): Flow<Map<FolderType, List<DocumentFileWithUri>>> {
     return storedFolders.map { folders ->
@@ -81,6 +92,9 @@ internal constructor(
 
   // some Samsung phones reject tree uris that look valid, see #4342
   private fun Uri.toDocumentFile(folderType: FolderType): CachedDocumentFile? {
+    if (FileAccess.isFileUri(this)) {
+      return cachedDocumentFileFactory.create(this)
+    }
     val uri =
       when (folderType) {
         FolderType.SingleFile -> this
@@ -126,6 +140,8 @@ internal constructor(
     uri: Uri,
     type: FolderType,
   ) {
+    // a path has no uri permission to take
+    if (FileAccess.isFileUri(uri)) return
     val resolver = context.contentResolver
     try {
       resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -145,13 +161,15 @@ internal constructor(
     folderType: FolderType,
   ) {
     analytics.event("remove_folder", mapOf("type" to folderType.name))
-    try {
-      context.contentResolver.releasePersistableUriPermission(
-        uri,
-        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-      )
-    } catch (_: SecurityException) {
-      Logger.v("Could not release the uri permission for a $folderType folder")
+    if (!FileAccess.isFileUri(uri)) {
+      try {
+        context.contentResolver.releasePersistableUriPermission(
+          uri,
+          Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+        )
+      } catch (_: SecurityException) {
+        Logger.v("Could not release the uri permission for a $folderType folder")
+      }
     }
     scope.launch {
       dataStore(folderType).updateData { folders ->

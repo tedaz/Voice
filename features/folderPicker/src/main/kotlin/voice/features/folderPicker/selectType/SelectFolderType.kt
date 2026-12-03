@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toFile
 import androidx.documentfile.provider.DocumentFile
 import androidx.navigation3.runtime.NavEntry
 import dev.zacsweers.metro.AppScope
@@ -68,6 +69,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import voice.core.common.rootGraphAs
 import voice.core.data.folders.FolderType
+import voice.core.documentfile.FileAccess
 import voice.core.strings.R as StringsR
 import voice.core.ui.AuroraBackground
 import voice.core.ui.OnboardingButton
@@ -118,7 +120,12 @@ fun SelectFolderType(
         .create(
           uri = uri,
           origin = origin,
-          documentFile = DocumentFile.fromTreeUri(context, uri)!!,
+          documentFile =
+            if (FileAccess.isFileUri(uri)) {
+              DocumentFile.fromFile(uri.toFile())
+            } else {
+              DocumentFile.fromTreeUri(context, uri)!!
+            },
           currentType = currentType,
         )
     }
@@ -320,7 +327,7 @@ private fun SelectFolderTypeViewState.Book.details(): String {
         pluralStringResource(StringsR.plurals.folder_review_folder_count, partCount, partCount)
       else null,
     )
-    .joinToString(separator = " · ")
+    .joinToString(separator = " 路 ")
 }
 
 // "21 hr, 2 min" in the user's language, without own translations
