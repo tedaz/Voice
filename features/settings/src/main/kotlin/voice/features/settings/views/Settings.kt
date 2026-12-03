@@ -4,9 +4,11 @@ package voice.features.settings.views
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -213,12 +215,20 @@ private fun LazyListScope.sections(
     )
   }
   section("about") { modifier ->
-    AboutFooter(
-      modifier = modifier,
-      appVersion = viewState.appVersion,
-      confetti = confetti,
-      onClick = listener::onAppVersionClick,
-    )
+    Column(modifier = modifier.fillMaxWidth()) {
+      if (viewState.developerInfo.isNotEmpty()) {
+        DeveloperInfo(
+          modifier = Modifier.padding(bottom = 8.dp),
+          rows = viewState.developerInfo,
+        )
+      }
+      AboutFooter(
+        modifier = Modifier,
+        appVersion = viewState.appVersion,
+        confetti = confetti,
+        onClick = listener::onAppVersionClick,
+      )
+    }
   }
   if (viewState.showDeveloperMenu) {
     section("developerMenu") { modifier ->

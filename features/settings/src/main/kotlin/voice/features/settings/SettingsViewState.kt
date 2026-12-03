@@ -18,6 +18,10 @@ data class SettingsViewState(
   val autoRewind: Duration,
   val lockScreenSlider: Boolean,
   val appVersion: String,
+  /**
+   * Playback battery facts shown above [appVersion], empty unless the developer menu is unlocked.
+   */
+  val developerInfo: List<DeveloperInfoRow>,
   val useGrid: Boolean,
   val autoSleepTimer: AutoSleepTimerViewState,
   val showAnalyticSetting: Boolean,
@@ -43,6 +47,12 @@ data class SettingsViewState(
         autoRewind = 2.seconds,
         lockScreenSlider = true,
         appVersion = "1.2.3",
+        developerInfo =
+          listOf(
+            DeveloperInfoRow("build", "release"),
+            DeveloperInfoRow("wake lock", "off"),
+            DeveloperInfoRow("audio offload", "on, 2 hw codecs"),
+          ),
         useGrid = true,
         autoSleepTimer = AutoSleepTimerViewState.preview(),
         analyticsEnabled = false,
@@ -73,3 +83,8 @@ data class SettingsViewState(
     }
   }
 }
+
+data class DeveloperInfoRow(
+  val label: String,
+  val value: String,
+)

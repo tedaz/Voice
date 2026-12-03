@@ -8,11 +8,13 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -30,7 +32,10 @@ import voice.core.documentfile.nameWithoutExtension
 import voice.core.kioskmode.KioskModeDemoData
 import voice.core.kioskmode.KioskModeFeatureFlag
 import voice.core.playback.AutoRewindAmountStore
+import voice.core.playback.LastPlaybackSpeedStore
 import voice.core.playback.LockScreenSliderStore
+import voice.core.playback.PlaybackDiagnostics
+import voice.core.playback.PlayerController
 import voice.core.playback.SeekTimeStore
 import voice.core.sleeptimer.SleepTimerPreferenceStore
 import voice.core.ui.CoverColorsStore
@@ -71,6 +76,9 @@ class SettingsViewModel(
   private val dispatcherProvider: DispatcherProvider,
   private val serverAccount: ServerAccount,
   private val analytics: Analytics,
+  private val playbackDiagnostics: PlaybackDiagnostics,
+  private val playerController: PlayerController,
+  private val lastPlaybackSpeedStore: LastPlaybackSpeedStore,
 ) : SettingsListener {
 
   private val mainScope = MainScope(dispatcherProvider)
@@ -140,6 +148,17 @@ class SettingsViewModel(
     }
       .collectAsState(initial = null)
       .value
+    val livePlaybackState =
+      remember(showDeveloperMenu) {
+          if (showDeveloperMenu == true) playerController.livePlaybackStateFlow() else emptyFlow()
+        }
+        .collectAsState(initial = null)
+        .value
+    val lastPlaybackSpeed = remember {
+      lastPlaybackSpeedStore.data
+    }
+      .collectAsState(initial = null)
+      .value
     val dynamicColorAvailable = remember {
       dynamicColorAvailability.isSupported()
     }
@@ -172,6 +191,15 @@ class SettingsViewModel(
       autoRewind = autoRewindAmount,
       lockScreenSlider = lockScreenSlider,
       appVersion = appInfoProvider.versionName,
+      developerInfo =
+        if (showDeveloperMenu && lastPlaybackSpeed != null) {
+          developerInfo(
+            snapshot = playbackDiagnostics.snapshot(),
+            playbackSpeed = livePlaybackState?.playbackSpeed ?: lastPlaybackSpeed,
+          )
+        } else {
+          emptyList()
+        },
       useGrid =
         when (gridMode) {
           GridMode.LIST -> false
@@ -200,6 +228,35 @@ class SettingsViewModel(
 
   /** Tells a server that is still loading apart from no server at all. */
   private data class AudiobookshelfServerName(val name: String?)
+
+  private fun developerInfo(
+    snapshot: PlaybackDiagnostics.Snapshot,
+    playbackSpeed: Float,
+  ): List<DeveloperInfoRow> {
+    val offload =
+      when {
+        !snapshot.offloadRequested -> "off"
+        snapshot.hardwareAudioDecoders == 0 -> "on, no hw codec"
+        snapshot.hardwareAudioDecoders < 0 -> "on, codec count?"
+        else -> "on, ${snapshot.hardwareAudioDecoders} hw codecs"
+      }
+    return listOf(
+      DeveloperInfoRow("build", if (snapshot.debuggable) "debug" else "release"),
+      DeveloperInfoRow("wake lock", if (snapshot.wakeLock) "network" else "none"),
+      DeveloperInfoRow("audio offload", offload),
+      // what makes Media3 give up on offload, so that a measurement can be read correctly
+      DeveloperInfoRow("offload needs", "1.0x, no boost, no skip"),
+      DeveloperInfoRow("speed", "${playbackSpeed}x"),
+      DeveloperInfoRow(
+        "volume boost",
+        snapshot.volumeBoostDb.takeIf { it > 0F }?.let { "+${(it * 10).roundToInt() / 10F} dB" }
+          ?: "off",
+      ),
+      DeveloperInfoRow("position writes", "${snapshot.positionWritesLastMinute}/min"),
+      // the loop, so that the count above can be told from the writes of a seek, pause or chapter
+      DeveloperInfoRow("position save", "30 s, + events"),
+    )
+  }
 
   private fun folderNames(): Flow<List<String>> {
     if (kioskModeFeatureFlag.get()) {

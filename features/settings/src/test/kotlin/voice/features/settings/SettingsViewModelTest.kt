@@ -22,6 +22,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -46,7 +47,10 @@ import voice.core.featureflag.MemoryFeatureFlag
 import voice.core.kioskmode.KioskModeDemoData
 import voice.core.kioskmode.KioskModeFeatureFlag
 import voice.core.playback.AutoRewindAmountStore
+import voice.core.playback.LastPlaybackSpeedStore
 import voice.core.playback.LockScreenSliderStore
+import voice.core.playback.PlaybackDiagnostics
+import voice.core.playback.PlayerController
 import voice.core.playback.SeekTimeStore
 import voice.core.sleeptimer.SleepTimerPreference
 import voice.core.sleeptimer.SleepTimerPreferenceStore
@@ -92,6 +96,23 @@ class SettingsViewModelTest {
       every { useGridAsDefault() } returns true
     }
   private val kioskModeFeatureFlag = MemoryFeatureFlag(false)
+  private val lastPlaybackSpeedStore = LastPlaybackSpeedStore(MemoryDataStore(1F))
+  private val playbackDiagnostics =
+    mockk<PlaybackDiagnostics> {
+      every { snapshot() } returns
+        PlaybackDiagnostics.Snapshot(
+          wakeLock = false,
+          offloadRequested = true,
+          hardwareAudioDecoders = 2,
+          volumeBoostDb = 0F,
+          debuggable = false,
+          positionWritesLastMinute = 0,
+        )
+    }
+  private val playerController =
+    mockk<PlayerController> {
+      every { livePlaybackStateFlow(any()) } returns emptyFlow()
+    }
   private val serverName = MutableStateFlow<String?>(null)
   private val serverAccount =
     mockk<ServerAccount>(relaxUnitFun = true) {
@@ -134,6 +155,9 @@ class SettingsViewModelTest {
         DispatcherProvider(scope.coroutineContext, scope.coroutineContext, scope.coroutineContext),
       serverAccount = serverAccount,
       analytics = analytics,
+      playbackDiagnostics = playbackDiagnostics,
+      playerController = playerController,
+      lastPlaybackSpeedStore = lastPlaybackSpeedStore,
     )
 
   @Test
