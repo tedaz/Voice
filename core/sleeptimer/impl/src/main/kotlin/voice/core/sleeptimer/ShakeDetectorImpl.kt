@@ -34,7 +34,14 @@ class ShakeDetectorImpl(private val context: Context) : ShakeDetector {
           accuracy: Int,
         ) {}
       }
-    sensorManager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_GAME)
+    // Shakes are detected from the event timestamps, so events can be delivered in batches, which
+    // lets the CPU sleep between them.
+    sensorManager.registerListener(
+      listener,
+      accelerometer,
+      SensorManager.SENSOR_DELAY_GAME,
+      200_000,
+    )
     try {
       shaken.await()
     } finally {
